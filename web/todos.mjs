@@ -56,3 +56,23 @@ export function setDone(todos, shown, done) {
 export function removeShown(todos, shown) {
   return todos.filter((todo) => !isShown(todo, shown))
 }
+
+// The filters under the list: which items each one shows. `all` is the first one chosen.
+export const FILTERS = [
+  { name: 'all', label: 'All', shows: () => true },
+  { name: 'open', label: 'Open', shows: (todo) => !todo.done },
+  { name: 'done', label: 'Done', shows: (todo) => todo.done },
+]
+
+// The items the filter shows. An unknown filter shows them all.
+export function filterTodos(todos, filter) {
+  const { shows } = FILTERS.find((found) => found.name === filter) ?? FILTERS[0]
+  return todos.filter(shows)
+}
+
+// What the page says when the filter shows nothing.
+export function emptyLabel(todos, filter) {
+  if (todos.length === 0) return 'Nothing to do.'
+  if (filter === 'done') return 'Nothing done yet.'
+  return 'Nothing left to do.'
+}

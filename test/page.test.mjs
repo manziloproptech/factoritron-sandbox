@@ -98,6 +98,7 @@ function browser() {
       '#todo-list': element('ul'),
       '#empty': element('p'),
       '#count': element('span'),
+      '#filters': element('div'),
     }
     const tab = element('window')
     const document = { querySelector: (selector) => page[selector], createElement: element }
@@ -146,6 +147,19 @@ function browser() {
         return idle()
       },
       draft: () => page['#new-todo-text'].value,
+      // The filter buttons under the list, and which one is chosen.
+      filters: () => page['#filters'].children.map((button) => button.textContent),
+      chosen: () => page['#filters'].children.filter((button) => button.attributes['aria-pressed'] === 'true').map((button) => button.textContent),
+      choose(name) {
+        inTab(() => {
+          const button = page['#filters'].children.find((found) => found.textContent === name)
+          assert.ok(button, `the tab has a "${name}" filter`)
+          button.dispatch('click')
+        })
+      },
+      count: () => page['#count'].textContent,
+      // The text that says nothing is shown, or null when it is hidden.
+      empty: () => (page['#empty'].hidden ? null : page['#empty'].textContent),
       // Types into the box, or presses Enter, without waiting for the save.
       type(text) {
         page['#new-todo-text'].value = text
@@ -348,4 +362,74 @@ test('pressing Enter twice while an add waits for the lock adds the item once', 
   release()
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(one.shown(), [{ text: 'milk', done: false }])
+})
+
+test('the filters are All, Open and Done, and All is chosen at first', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  assert.deepEqual(one.filters(), ['All', 'Open', 'Done'])
+  assert.deepEqual(one.chosen(), ['All'])
+  assert.equal(one.empty(), 'Nothing to do.')
+})
+
+test('Open shows only open items and Done only ticked ones, and the count counts every open item', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  await one.add('bread')
+  await one.add('eggs')
+  await one.tick('bread')
+  one.choose('Open')
+  assert.deepEqual(one.chosen(), ['Open'])
+  assert.deepEqual(one.shown(), [
+    { text: 'milk', done: false },
+    { text: 'eggs', done: false },
+  ])
+  assert.equal(one.count(), '2 items left')
+  one.choose('Done')
+  assert.deepEqual(one.shown(), [{ text: 'bread', done: true }])
+  assert.equal(one.count(), '2 items left')
+  assert.equal(one.empty(), null)
+  one.choose('All')
+  assert.equal(one.shown().length, 3)
+})
+
+test('ticking under Open and unticking under Done take the item out of view at once', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  await one.add('bread')
+  one.choose('Open')
+  await one.tick('milk')
+  assert.deepEqual(one.shown(), [{ text: 'bread', done: false }])
+  assert.equal(one.count(), '1 item left')
+  one.choose('Done')
+  assert.deepEqual(one.shown(), [{ text: 'milk', done: true }])
+  await one.tick('milk')
+  assert.deepEqual(one.shown(), [])
+  assert.equal(one.count(), '2 items left')
+})
+
+test('the chosen filter is kept after a reload', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  await one.tick('milk')
+  one.choose('Done')
+  const reloaded = await openTab()
+  assert.deepEqual(reloaded.chosen(), ['Done'])
+  assert.deepEqual(reloaded.shown(), [{ text: 'milk', done: true }])
+})
+
+test('when a filter hides every item, the page says so', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  one.choose('Done')
+  assert.deepEqual(one.shown(), [])
+  assert.equal(one.empty(), 'Nothing done yet.')
+  one.choose('Open')
+  assert.equal(one.empty(), null)
+  await one.tick('milk')
+  assert.equal(one.empty(), 'Nothing left to do.')
 })

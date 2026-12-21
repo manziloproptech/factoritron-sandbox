@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addTodo, countLabel, nextId, openCount, randomId, removeShown, removeTodo, setDone, toggleTodo } from '../web/todos.mjs'
+import { addTodo, countLabel, emptyLabel, filterTodos, nextId, openCount, randomId, removeShown, removeTodo, setDone, toggleTodo } from '../web/todos.mjs'
 
 test('addTodo adds an open item with the next id and trimmed text', () => {
   const todos = addTodo(addTodo([], 'Buy milk'), '  Walk the dog  ')
@@ -92,4 +92,23 @@ test('randomId gives safe whole numbers from 1 to below 2^52 that differ', () =>
 test('removeShown removes the item the page showed', () => {
   const todos = [{ id: 1, text: 'a', done: false }, { id: 2, text: 'b', done: false }]
   assert.deepEqual(removeShown(todos, { id: 1, text: 'a', done: false }), [todos[1]])
+})
+
+test('filterTodos shows every item under all, open items under open and done items under done', () => {
+  const todos = [
+    { id: 1, text: 'a', done: false },
+    { id: 2, text: 'b', done: true },
+    { id: 3, text: 'c', done: false },
+  ]
+  assert.deepEqual(filterTodos(todos, 'all'), todos)
+  assert.deepEqual(filterTodos(todos, 'open'), [todos[0], todos[2]])
+  assert.deepEqual(filterTodos(todos, 'done'), [todos[1]])
+})
+
+test('emptyLabel says why nothing is shown', () => {
+  assert.equal(emptyLabel([], 'all'), 'Nothing to do.')
+  assert.equal(emptyLabel([], 'open'), 'Nothing to do.')
+  assert.equal(emptyLabel([], 'done'), 'Nothing to do.')
+  assert.equal(emptyLabel([{ id: 1, text: 'a', done: true }], 'open'), 'Nothing left to do.')
+  assert.equal(emptyLabel([{ id: 1, text: 'a', done: false }], 'done'), 'Nothing done yet.')
 })

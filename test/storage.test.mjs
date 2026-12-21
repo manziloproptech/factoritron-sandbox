@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { STORAGE_KEY, loadTodos, parseTodos, saveTodos, serializeTodos } from '../web/storage.mjs'
+import { FILTER_KEY, STORAGE_KEY, loadFilter, loadTodos, parseTodos, saveFilter, saveTodos, serializeTodos } from '../web/storage.mjs'
 
 const todos = [
   { id: 1, text: 'a', done: false },
@@ -53,4 +53,15 @@ test('saveTodos writes under STORAGE_KEY and loadTodos reads it back', () => {
 test('loadTodos reads a list saved by the earlier version of the page', () => {
   const saved = '[{"id":3,"text":"Buy milk","done":true}]'
   assert.deepEqual(loadTodos(memoryStorage({ [STORAGE_KEY]: saved })), [{ id: 3, text: 'Buy milk', done: true }])
+})
+
+test('the chosen filter is kept under its own key, and anything unknown reads as all', () => {
+  assert.equal(FILTER_KEY, 'factoritron-sandbox.filter')
+  const storage = memoryStorage()
+  assert.equal(loadFilter(storage), 'all')
+  saveFilter(storage, 'done')
+  assert.equal(storage.getItem(FILTER_KEY), 'done')
+  assert.equal(loadFilter(storage), 'done')
+  assert.equal(loadFilter(memoryStorage({ [FILTER_KEY]: 'nope' })), 'all')
+  assert.equal(storage.getItem(STORAGE_KEY), null, 'the list itself is left alone')
 })

@@ -85,6 +85,17 @@ button[type='submit'] {
   color: #cf222e;
 }
 
+.filters {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.filters button[aria-pressed='true'] {
+  font-weight: 600;
+  border-color: #1f2328;
+}
+
 #empty {
   color: #656d76;
 }
