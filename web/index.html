@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sandbox To-dos</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>To-dos</h1>
+
+      <form id="new-todo">
+        <label for="new-todo-text">New to-do</label>
+        <div class="row">
+          <input id="new-todo-text" name="text" type="text" autocomplete="off" placeholder="What needs doing?" />
+          <button type="submit">Add</button>
+        </div>
+      </form>
+
+      <ul id="todo-list"></ul>
+      <p id="empty">Nothing to do.</p>
+      <p id="count" aria-live="polite">0 items left</p>
+    </main>
+
+    <footer>
+      factoritron-sandbox <span id="version">v__VERSION__</span> (<span id="commit">__COMMIT__</span>)
+    </footer>
+  </body>
+</html>
