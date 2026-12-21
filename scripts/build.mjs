@@ -1,4 +1,5 @@
 // Copies web/ to dist/ and writes the version from package.json and the commit into the footer.
+// If SANDBOX_BANNER is set, its text is shown as plain text in a banner at the top of the page.
 // Vercel runs it through `npm run build` (see vercel.json).
 import { execFileSync } from 'node:child_process'
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -15,13 +16,34 @@ function currentCommit() {
   }
 }
 
-export function build({ outDir = join(root, 'dist'), commit = currentCommit() } = {}) {
+const escapes = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+
+function bannerHtml(text) {
+  const plain = (text ?? '').trim()
+  if (!plain) return ''
+  return `<p id="banner" role="status">${plain.replace(/[&<>"']/g, (c) => escapes[c])}</p>`
+}
+
+// Fills in the page's placeholders. With no banner, the whole placeholder line goes, so the page
+// keeps no empty space for it. The line may end in LF or CRLF, as a checkout can have either.
+export function renderPage(html, { version, commit, banner }) {
+  const notice = bannerHtml(banner)
+  return html
+    .replaceAll('__VERSION__', version)
+    .replaceAll('__COMMIT__', commit)
+    .replace(/[ \t]*__BANNER__\r?\n/, (line) => (notice ? line.replace('__BANNER__', () => notice) : ''))
+}
+
+export function build({
+  outDir = join(root, 'dist'),
+  commit = currentCommit(),
+  banner = process.env.SANDBOX_BANNER,
+} = {}) {
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   rmSync(outDir, { recursive: true, force: true })
   cpSync(join(root, 'web'), outDir, { recursive: true })
   const page = join(outDir, 'index.html')
-  const html = readFileSync(page, 'utf8').replaceAll('__VERSION__', version).replaceAll('__COMMIT__', commit)
-  writeFileSync(page, html)
+  writeFileSync(page, renderPage(readFileSync(page, 'utf8'), { version, commit, banner }))
   return { outDir, version, commit }
 }
 
