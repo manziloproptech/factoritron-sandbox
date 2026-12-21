@@ -12,4 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: test -f package.json && echo "e2e ok"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Builds the site, serves dist/ on a local port and fetches the page and its files.
+      - run: npm run e2e
