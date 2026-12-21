@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.0](https://github.com/manziloproptech/factoritron-sandbox/compare/v0.6.0...v0.7.0) (2026-12-21)
+
+
+### Features
+
+* a to-do list page to test, with unit and e2e tests ([972c805](https://github.com/manziloproptech/factoritron-sandbox/commit/972c8050943498870bca045603b043e65ef39951))
+* a to-do page to test, deployed to Vercel staging and production ([856d0da](https://github.com/manziloproptech/factoritron-sandbox/commit/856d0da3f985b37a9e04ec55edc4db9aacfbb5b5))
+* deploy to Vercel staging and production ([1bb5962](https://github.com/manziloproptech/factoritron-sandbox/commit/1bb596221a5ea9a204dac2516699462499034f4b))
+
+
+### Bug Fixes
+
+* keep items added in another tab ([bd8009f](https://github.com/manziloproptech/factoritron-sandbox/commit/bd8009fd4857f7bb85492d748066490600d8a022))
+
 ## [0.6.0](https://github.com/alilibx/factoritron-sandbox/compare/v0.5.0...v0.6.0) (2026-12-17)
 
 
