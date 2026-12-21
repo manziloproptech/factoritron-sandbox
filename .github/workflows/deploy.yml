@@ -1,5 +1,8 @@
 name: Deploy
 
+# Ships one ref to one environment: the static site in web/ is built and uploaded to Vercel
+# (see README.md). Called by main.yml; run it by hand to redeploy or roll back (production
+# accepts release tags only).
 on:
   workflow_call:
     inputs:
@@ -12,6 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       environment:
+        description: "Where to deploy"
         type: choice
         options: [staging, production]
         required: true
@@ -29,10 +33,14 @@ jobs:
     concurrency:
       group: deploy-${{ inputs.environment }}
       cancel-in-progress: false
-    environment: ${{ inputs.environment }}
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ inputs.environment == 'production' && 'https://factoritron-sandbox.vercel.app' || 'https://factoritron-sandbox-stg.vercel.app' }}
     env:
       TARGET: ${{ inputs.environment }}
       REF: ${{ inputs.ref }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
     steps:
       - name: Production deploys release tags only
         if: inputs.environment == 'production'
@@ -41,5 +49,26 @@ jobs:
             echo "::error::production deploys a release tag such as v1.2.3, got '$REF'"
             exit 1
           fi
-      - name: Deploy (echo only)
-        run: echo "Deployed $REF to $TARGET" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        with:
+          # Fully qualified for production, so a branch named like a release tag cannot stand in.
+          ref: ${{ inputs.environment == 'production' && format('refs/tags/{0}', inputs.ref) || inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Secrets are passed only to the steps that need them, never to install scripts.
+      - run: npm install --global vercel@56.3.2
+      - run: vercel pull --yes --environment="$TARGET"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      # Runs the buildCommand in vercel.json: `npm run build` copies web/ to dist/ and writes the
+      # version and commit into the footer.
+      - run: vercel build --target="$TARGET"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          url=$(vercel deploy --prebuilt --target="$TARGET")
+          echo "Deployed $REF to $TARGET: $url" >> "$GITHUB_STEP_SUMMARY"
