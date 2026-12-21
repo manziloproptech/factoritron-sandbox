@@ -1,6 +1,6 @@
 // Wires the list rules in todos.mjs to the page, and saves the list to localStorage through storage.mjs.
-import { loadTodos, saveTodos } from './storage.mjs'
-import { addTodo, countLabel, openCount, removeTodo, toggleTodo } from './todos.mjs'
+import { STORAGE_KEY, loadTodos, updateTodos } from './storage.mjs'
+import { addTodo, countLabel, openCount, randomId, removeShown, setDone } from './todos.mjs'
 
 const form = document.querySelector('#new-todo')
 const input = document.querySelector('#new-todo-text')
@@ -9,10 +9,6 @@ const empty = document.querySelector('#empty')
 const count = document.querySelector('#count')
 
 let todos = loadTodos(localStorage)
-
-function save() {
-  saveTodos(localStorage, todos)
-}
 
 function render() {
   list.replaceChildren(...todos.map(renderItem))
@@ -29,7 +25,7 @@ function renderItem(todo) {
   checkbox.type = 'checkbox'
   checkbox.checked = todo.done
   checkbox.id = `todo-${todo.id}`
-  checkbox.addEventListener('change', () => update(toggleTodo(todos, todo.id)))
+  checkbox.addEventListener('change', () => update((current) => setDone(current, todo, checkbox.checked)))
 
   const label = document.createElement('label')
   label.htmlFor = checkbox.id
@@ -40,23 +36,50 @@ function renderItem(todo) {
   remove.className = 'delete'
   remove.textContent = 'Delete'
   remove.setAttribute('aria-label', `Delete "${todo.text}"`)
-  remove.addEventListener('click', () => update(removeTodo(todos, todo.id)))
+  remove.addEventListener('click', () => update((current) => removeShown(current, todo)))
 
   item.append(checkbox, label, remove)
   return item
 }
 
-function update(next) {
-  todos = next
-  save()
-  render()
+// Changes start from what is stored now, so a change made in another tab isn't saved over.
+// The lock makes a change in another tab wait until this one is saved, where the browser has it.
+// If the save fails, the error is logged, the page shows the list as it was, and `failed` runs.
+function update(change, failed = () => {}) {
+  const run = () => {
+    todos = updateTodos(localStorage, change)
+    render()
+  }
+  const saving = navigator.locks
+    ? navigator.locks.request(STORAGE_KEY, run)
+    : new Promise((resolve) => resolve(run()))
+  saving.catch((error) => {
+    console.error('The list could not be saved.', error)
+    render()
+    failed()
+  })
 }
 
 form.addEventListener('submit', (event) => {
   event.preventDefault()
-  update(addTodo(todos, input.value))
+  const text = input.value
   input.value = ''
   input.focus()
+  // A random id, so a row another tab still shows for a deleted item can't match the new one.
+  // If the save fails, the draft comes back, unless something new was typed meanwhile.
+  update(
+    (current) => addTodo(current, text, randomId()),
+    () => {
+      if (input.value === '') input.value = text
+    },
+  )
+})
+
+// Another tab saved the list: show what it saved.
+window.addEventListener('storage', (event) => {
+  if (event.key !== STORAGE_KEY && event.key !== null) return
+  todos = loadTodos(localStorage)
+  render()
 })
 
 render()

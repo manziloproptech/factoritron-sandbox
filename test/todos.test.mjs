@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addTodo, countLabel, nextId, openCount, removeTodo, toggleTodo } from '../web/todos.mjs'
+import { addTodo, countLabel, nextId, openCount, randomId, removeShown, removeTodo, setDone, toggleTodo } from '../web/todos.mjs'
 
 test('addTodo adds an open item with the next id and trimmed text', () => {
   const todos = addTodo(addTodo([], 'Buy milk'), '  Walk the dog  ')
@@ -55,4 +55,41 @@ test('countLabel says item for one and items otherwise', () => {
   assert.equal(countLabel(0), '0 items left')
   assert.equal(countLabel(1), '1 item left')
   assert.equal(countLabel(2), '2 items left')
+})
+
+test('setDone sets an item done or open, whatever it was', () => {
+  const todos = [{ id: 1, text: 'a', done: true }]
+  assert.deepEqual(setDone(todos, todos[0], true), todos)
+  assert.deepEqual(setDone(todos, todos[0], false), [{ id: 1, text: 'a', done: false }])
+})
+
+test('setDone and removeShown leave alone an item that took the shown id', () => {
+  const todos = [{ id: 1, text: 'bread', done: false }]
+  const shown = { id: 1, text: 'milk', done: false }
+  assert.deepEqual(setDone(todos, shown, true), todos)
+  assert.deepEqual(removeShown(todos, shown), todos)
+})
+
+test('setDone and removeShown act on an item ticked or unticked since it was shown', () => {
+  const todos = [{ id: 1, text: 'milk', done: false }]
+  const shown = { id: 1, text: 'milk', done: true }
+  assert.deepEqual(setDone(todos, shown, true), [{ id: 1, text: 'milk', done: true }])
+  assert.deepEqual(removeShown(todos, shown), [])
+})
+
+test('addTodo uses the id it is given, unless the list has it already', () => {
+  assert.deepEqual(addTodo([], 'milk', 7), [{ id: 7, text: 'milk', done: false }])
+  assert.deepEqual(addTodo([{ id: 5, text: 'a', done: false }], 'b', 5)[1].id, 6)
+})
+
+test('randomId gives safe whole numbers from 1 to below 2^52 that differ', () => {
+  const ids = Array.from({ length: 1000 }, randomId)
+  for (const id of ids) assert.ok(Number.isSafeInteger(id) && id >= 1 && id < 2 ** 52, String(id))
+  assert.equal(new Set(ids).size, ids.length)
+  assert.ok(Number.isSafeInteger(nextId([{ id: 2 ** 52 }]) + 1000))
+})
+
+test('removeShown removes the item the page showed', () => {
+  const todos = [{ id: 1, text: 'a', done: false }, { id: 2, text: 'b', done: false }]
+  assert.deepEqual(removeShown(todos, { id: 1, text: 'a', done: false }), [todos[1]])
 })

@@ -35,3 +35,11 @@ export function loadTodos(storage) {
 export function saveTodos(storage, todos) {
   storage.setItem(STORAGE_KEY, serializeTodos(todos))
 }
+
+// Applies `change` to the list as it is stored now, saves the result and returns it. Another
+// tab may have saved since this one loaded, so a change never starts from an older copy.
+export function updateTodos(storage, change) {
+  const todos = change(loadTodos(storage))
+  saveTodos(storage, todos)
+  return todos
+}

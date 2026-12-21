@@ -1,0 +1,351 @@
+// Loads web/app.js as two tabs of one browser, with a small stand-in for the DOM. Both tabs share
+// one localStorage. As in a browser, a save in one tab sends a storage event to the other tabs,
+// which arrives later: `deliver()` hands over the events that are waiting. The tabs also share
+// navigator.locks: a lock one tab holds makes the others wait. `duringNextRead(action)` runs
+// an action in the middle of the next read, as another tab could.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+// app.js is an ES module in a package with no "type", so Node would have to guess what it is.
+// A copy named app.mjs, beside the modules it imports, loads as a module on any Node version.
+const web = fileURLToPath(new URL('../web/', import.meta.url))
+const copy = mkdtempSync(join(tmpdir(), 'todo-page-'))
+for (const file of ['storage.mjs', 'todos.mjs']) copyFileSync(join(web, file), join(copy, file))
+copyFileSync(join(web, 'app.js'), join(copy, 'app.mjs'))
+const app = pathToFileURL(join(copy, 'app.mjs')).href
+test.after(() => rmSync(copy, { recursive: true, force: true }))
+
+function element(tag) {
+  const listeners = {}
+  return {
+    tag,
+    children: [],
+    dataset: {},
+    attributes: {},
+    value: '',
+    checked: false,
+    hidden: false,
+    textContent: '',
+    append(...children) {
+      this.children.push(...children)
+    },
+    replaceChildren(...children) {
+      this.children = children
+    },
+    setAttribute(name, value) {
+      this.attributes[name] = value
+    },
+    addEventListener(type, listener) {
+      ;(listeners[type] ??= []).push(listener)
+    },
+    dispatch(type, event = {}) {
+      for (const listener of listeners[type] ?? []) listener({ preventDefault() {}, ...event })
+    },
+    focus() {},
+  }
+}
+
+// The clock stands still here: the time can repeat in a browser too, so new ids must not
+// depend on it.
+Date.now = () => 1700000000000
+
+// Node has a navigator of its own that can't be set. Each tab sets its own instead.
+Object.defineProperty(globalThis, 'navigator', { value: undefined, writable: true, configurable: true })
+
+// Each tab loads its own copy of the page script.
+let opened = 0
+
+function browser() {
+  const items = new Map()
+  const tabs = []
+  const waiting = []
+  let active = null
+  let onRead = null
+  let saveFails = false
+  const localStorage = {
+    getItem(key) {
+      const value = items.has(key) ? items.get(key) : null
+      const action = onRead
+      onRead = null
+      action?.()
+      return value
+    },
+    setItem(key, value) {
+      if (saveFails) throw new Error('QuotaExceededError')
+      items.set(key, String(value))
+      for (const tab of tabs) if (tab !== active) waiting.push({ tab, event: { key } })
+    },
+  }
+  // One queue for every tab, like a lock the browser holds for the whole site.
+  let held = Promise.resolve()
+  const idle = async () => {
+    for (let seen; seen !== held; ) await (seen = held)
+  }
+  const lock = (callback) => {
+    const run = held.then(callback)
+    held = run.catch(() => {})
+    return run
+  }
+
+  async function openTab() {
+    const page = {
+      '#new-todo': element('form'),
+      '#new-todo-text': element('input'),
+      '#todo-list': element('ul'),
+      '#empty': element('p'),
+      '#count': element('span'),
+    }
+    const tab = element('window')
+    const document = { querySelector: (selector) => page[selector], createElement: element }
+    // Every action runs with this tab's globals, as it would in its own window.
+    const navigator = { locks: { request: (name, callback) => lock(() => inTab(callback)) } }
+    const inTab = (action) => {
+      const before = { document: globalThis.document, window: globalThis.window, navigator: globalThis.navigator, active }
+      Object.assign(globalThis, { document, window: tab, localStorage, navigator })
+      active = tab
+      try {
+        return action()
+      } finally {
+        Object.assign(globalThis, { document: before.document, window: before.window, navigator: before.navigator })
+        active = before.active
+      }
+    }
+    tabs.push(tab)
+    tab.inTab = inTab
+    // The page script runs after this returns, so the tab's globals stay set while it loads.
+    Object.assign(globalThis, { document, window: tab, localStorage, navigator })
+    await import(`${app}?tab=${++opened}`)
+
+    const row = (text) => {
+      const found = page['#todo-list'].children.find((item) => item.children[1].textContent === text)
+      assert.ok(found, `the tab shows "${text}"`)
+      return found
+    }
+    return {
+      add(text) {
+        inTab(() => {
+          page['#new-todo-text'].value = text
+          page['#new-todo'].dispatch('submit')
+        })
+        return idle()
+      },
+      tick(text) {
+        inTab(() => {
+          const checkbox = row(text).children[0]
+          checkbox.checked = !checkbox.checked
+          checkbox.dispatch('change')
+        })
+        return idle()
+      },
+      remove(text) {
+        inTab(() => row(text).children[2].dispatch('click'))
+        return idle()
+      },
+      draft: () => page['#new-todo-text'].value,
+      // Types into the box, or presses Enter, without waiting for the save.
+      type(text) {
+        page['#new-todo-text'].value = text
+      },
+      submit() {
+        inTab(() => page['#new-todo'].dispatch('submit'))
+      },
+      shown() {
+        return page['#todo-list'].children.map((item) => ({
+          text: item.children[1].textContent,
+          done: item.children[0].checked,
+        }))
+      },
+    }
+  }
+
+  function deliver() {
+    for (const { tab, event } of waiting.splice(0)) tab.inTab(() => tab.dispatch('storage', event))
+  }
+
+  return {
+    openTab,
+    deliver,
+    duringNextRead: (action) => (onRead = action),
+    failSaves: (fails) => (saveFails = fails),
+    // Another tab takes the lock and keeps it until the returned function is called.
+    holdLock() {
+      let release
+      const held = new Promise((resolve) => (release = resolve))
+      lock(() => held)
+      return release
+    },
+  }
+}
+
+test('an item added in one tab and one added in the other are both kept, in both tabs', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  await two.add('bread')
+  deliver()
+  const both = [
+    { text: 'milk', done: false },
+    { text: 'bread', done: false },
+  ]
+  assert.deepEqual(one.shown(), both)
+  assert.deepEqual(two.shown(), both)
+  assert.deepEqual((await openTab()).shown(), both, 'after a reload')
+})
+
+test('ticking in one tab and deleting in the other keeps both changes', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  await one.add('bread')
+  deliver()
+  await one.tick('milk')
+  await two.remove('bread')
+  deliver()
+  assert.deepEqual(one.shown(), [{ text: 'milk', done: true }])
+  assert.deepEqual(two.shown(), [{ text: 'milk', done: true }])
+})
+
+test('ticking an item that the other tab already ticked leaves it ticked', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  deliver()
+  await one.tick('milk')
+  await two.tick('milk') // tab 2 still shows milk open
+  deliver()
+  assert.deepEqual((await openTab()).shown(), [{ text: 'milk', done: true }])
+})
+
+test('deleting an item that the other tab replaced leaves the new item alone', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  deliver()
+  await one.remove('milk')
+  await one.add('bread') // a new item where milk was
+  await two.remove('milk') // tab 2 still shows milk
+  deliver()
+  assert.deepEqual((await openTab()).shown(), [{ text: 'bread', done: false }])
+})
+
+test('deleting an old done row leaves alone the same item added again as new', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  await one.tick('milk')
+  deliver()
+  await one.remove('milk')
+  await one.add('milk') // a new, open milk with the same text
+  await two.remove('milk') // tab 2 still shows the done milk
+  deliver()
+  assert.deepEqual((await openTab()).shown(), [{ text: 'milk', done: false }])
+})
+
+test('deleting an old row leaves alone the same item added again as new', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  deliver()
+  await one.remove('milk')
+  await one.add('milk') // a new milk with the same text and done state
+  await two.remove('milk') // tab 2 still shows the old milk
+  deliver()
+  assert.deepEqual((await openTab()).shown(), [{ text: 'milk', done: false }])
+})
+
+test('a delete in one tab during a tick in the other is kept', async () => {
+  const { openTab, deliver, duringNextRead } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  await one.add('bread')
+  deliver()
+  duringNextRead(() => one.remove('milk')) // tab 1 deletes while tab 2 reads the list
+  await two.tick('bread')
+  deliver()
+  assert.deepEqual((await openTab()).shown(), [{ text: 'bread', done: true }])
+})
+
+test('deleting an item the other tab just ticked deletes it', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  deliver()
+  await one.tick('milk')
+  await two.remove('milk') // tab 2 still shows milk open
+  deliver()
+  assert.deepEqual((await openTab()).shown(), [])
+})
+
+test('an old row leaves alone the same item added again by a tab opened after the delete', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  deliver()
+  await one.remove('milk')
+  const three = await openTab() // opens on an empty list, so it never saw the old milk
+  await three.add('milk')
+  await two.remove('milk') // tab 2 still shows the old milk
+  deliver()
+  assert.deepEqual((await openTab()).shown(), [{ text: 'milk', done: false }])
+})
+
+test('a draft that could not be saved comes back to the box, and the error is handled', async () => {
+  const { openTab, failSaves } = browser()
+  const one = await openTab()
+  const unhandled = []
+  const record = (error) => unhandled.push(error)
+  process.on('unhandledRejection', record)
+  const logged = []
+  const { error } = console
+  console.error = (...args) => logged.push(args)
+  try {
+    failSaves(true)
+    await one.add('milk')
+    await new Promise((resolve) => setImmediate(resolve))
+  } finally {
+    process.off('unhandledRejection', record)
+    console.error = error
+  }
+  assert.equal(one.draft(), 'milk')
+  assert.deepEqual(one.shown(), [])
+  assert.deepEqual(unhandled, [])
+  assert.equal(logged.length, 1)
+})
+
+test('a new draft typed while an add waits for the lock is kept', async () => {
+  const { openTab, holdLock } = browser()
+  const one = await openTab()
+  const release = holdLock()
+  one.type('milk')
+  one.submit()
+  one.type('bread')
+  release()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(one.shown(), [{ text: 'milk', done: false }])
+  assert.equal(one.draft(), 'bread')
+})
+
+test('pressing Enter twice while an add waits for the lock adds the item once', async () => {
+  const { openTab, holdLock } = browser()
+  const one = await openTab()
+  const release = holdLock()
+  one.type('milk')
+  one.submit()
+  one.submit()
+  release()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(one.shown(), [{ text: 'milk', done: false }])
+})
