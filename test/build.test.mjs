@@ -17,7 +17,7 @@ test('build copies the page and writes the version and commit into the footer', 
   assert.match(html, new RegExp(`<span id="version">v${version.replaceAll('.', '\\.')}</span>`))
   assert.match(html, /<span id="commit">abc1234<\/span>/)
   assert.doesNotMatch(html, /__VERSION__|__COMMIT__/)
-  for (const file of ['app.js', 'todos.mjs', 'style.css']) {
+  for (const file of ['app.js', 'todos.mjs', 'storage.mjs', 'style.css']) {
     assert.ok(existsSync(join(outDir, file)), `${file} is copied`)
   }
 })

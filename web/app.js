@@ -1,14 +1,6 @@
-// Wires the list rules in todos.mjs to the page and to localStorage.
-import {
-  STORAGE_KEY,
-  addTodo,
-  countLabel,
-  openCount,
-  parseTodos,
-  removeTodo,
-  serializeTodos,
-  toggleTodo,
-} from './todos.mjs'
+// Wires the list rules in todos.mjs to the page, and saves the list to localStorage through storage.mjs.
+import { loadTodos, saveTodos } from './storage.mjs'
+import { addTodo, countLabel, openCount, removeTodo, toggleTodo } from './todos.mjs'
 
 const form = document.querySelector('#new-todo')
 const input = document.querySelector('#new-todo-text')
@@ -16,10 +8,10 @@ const list = document.querySelector('#todo-list')
 const empty = document.querySelector('#empty')
 const count = document.querySelector('#count')
 
-let todos = parseTodos(localStorage.getItem(STORAGE_KEY))
+let todos = loadTodos(localStorage)
 
 function save() {
-  localStorage.setItem(STORAGE_KEY, serializeTodos(todos))
+  saveTodos(localStorage, todos)
 }
 
 function render() {

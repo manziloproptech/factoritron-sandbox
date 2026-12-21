@@ -1,15 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  addTodo,
-  countLabel,
-  nextId,
-  openCount,
-  parseTodos,
-  removeTodo,
-  serializeTodos,
-  toggleTodo,
-} from '../web/todos.mjs'
+import { addTodo, countLabel, nextId, openCount, removeTodo, toggleTodo } from '../web/todos.mjs'
 
 test('addTodo adds an open item with the next id and trimmed text', () => {
   const todos = addTodo(addTodo([], 'Buy milk'), '  Walk the dog  ')
@@ -64,20 +55,4 @@ test('countLabel says item for one and items otherwise', () => {
   assert.equal(countLabel(0), '0 items left')
   assert.equal(countLabel(1), '1 item left')
   assert.equal(countLabel(2), '2 items left')
-})
-
-test('parseTodos reads back what serializeTodos wrote', () => {
-  const todos = toggleTodo(addTodo(addTodo([], 'a'), 'b'), 2)
-  assert.deepEqual(parseTodos(serializeTodos(todos)), todos)
-})
-
-test('parseTodos gives an empty list for missing or broken data', () => {
-  assert.deepEqual(parseTodos(null), [])
-  assert.deepEqual(parseTodos('not json'), [])
-  assert.deepEqual(parseTodos('{"id":1}'), [])
-})
-
-test('parseTodos drops entries that are not to-dos', () => {
-  const json = JSON.stringify([{ id: 1, text: 'a', done: false }, { id: 'x', text: 'b', done: false }, null, 'c'])
-  assert.deepEqual(parseTodos(json), [{ id: 1, text: 'a', done: false }])
 })

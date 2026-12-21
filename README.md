@@ -6,8 +6,9 @@ Throwaway test repo. It mirrors how alilibx/wirdak ships (CI, e2e, staging and p
 
 A small to-do list in plain HTML, CSS and JavaScript. It has no framework, no backend and no sign-in. You can add, tick and delete items, and the page shows how many are still open. The list is kept in the browser's `localStorage`. The footer shows the app's version from `package.json` and the commit it was built from.
 
-- `web/todos.mjs` holds the list rules. The page and the tests both use it.
-- `web/app.js` connects those rules to the page and to `localStorage`.
+- `web/todos.mjs` holds the list rules: add, tick, delete and count. It doesn't save anything. The page and the tests both use it.
+- `web/storage.mjs` is the stored format: the `localStorage` key, and how the list is written and read back. A change that lists already saved can't be read with needs a migration, and a revert can't undo one.
+- `web/app.js` connects the list rules to the page, and saves the list through `web/storage.mjs`.
 - `scripts/build.mjs` copies `web/` to `dist/` and writes the version and commit into the footer.
 
 ## Commands
