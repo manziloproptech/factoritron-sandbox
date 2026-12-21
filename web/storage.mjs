@@ -4,6 +4,10 @@
 
 export const STORAGE_KEY = 'factoritron-sandbox.todos'
 
+// The filter chosen under the list, kept apart from the list under a key of its own.
+export const FILTER_KEY = 'factoritron-sandbox.filter'
+const FILTER_NAMES = ['all', 'open', 'done']
+
 // Reads the list back from storage. Anything that isn't a list of to-dos gives an empty list.
 export function parseTodos(json) {
   let value
@@ -42,4 +46,14 @@ export function updateTodos(storage, change) {
   const todos = change(loadTodos(storage))
   saveTodos(storage, todos)
   return todos
+}
+
+// The filter chosen last, or `all` if none was saved or it isn't one the page knows.
+export function loadFilter(storage) {
+  const filter = storage.getItem(FILTER_KEY)
+  return FILTER_NAMES.includes(filter) ? filter : 'all'
+}
+
+export function saveFilter(storage, filter) {
+  storage.setItem(FILTER_KEY, filter)
 }
