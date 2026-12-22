@@ -2,6 +2,19 @@
   box-sizing: border-box;
 }
 
+:root {
+  --accent: #0f766e;
+}
+
+:focus-visible {
+  outline: 2px solid;
+  outline-color: var(--accent);
+}
+
+input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -54,8 +67,8 @@ button {
 
 button[type='submit'] {
   color: #fff;
-  background: #1f883d;
-  border-color: #1f883d;
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 #todo-list {
