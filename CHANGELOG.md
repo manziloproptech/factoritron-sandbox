@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0](https://github.com/manziloproptech/factoritron-sandbox/compare/v0.7.0...v0.8.0) (2026-12-22)
+
+
+### Features
+
+* filter the list by open and done ([f8f1d0c](https://github.com/manziloproptech/factoritron-sandbox/commit/f8f1d0cde2d2c223181de6717eaf8c2bed42c76f))
+* show a banner whose text is set in SANDBOX_BANNER ([d787b71](https://github.com/manziloproptech/factoritron-sandbox/commit/d787b71e7b2bde0bfebc25cd995c41ebc4b287c8))
+* show a banner whose text is set in SANDBOX_BANNER ([1d686ac](https://github.com/manziloproptech/factoritron-sandbox/commit/1d686ac44f4bc8d42c9346ee70b4b386834b8248))
+* use the brand colour for the page's accent ([20c8fbf](https://github.com/manziloproptech/factoritron-sandbox/commit/20c8fbfe4e7ec96e1b194ba3050aafaf67d0ddbf))
+* use the brand colour for the page's accent ([0428fcd](https://github.com/manziloproptech/factoritron-sandbox/commit/0428fcdeb24a549edbaa236231bd9be6ea1e3f23))
+
 ## [0.7.0](https://github.com/manziloproptech/factoritron-sandbox/compare/v0.6.0...v0.7.0) (2026-12-21)
 
 
