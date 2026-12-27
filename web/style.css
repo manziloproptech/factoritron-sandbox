@@ -88,6 +88,8 @@ button[type='submit'] {
 
 .todo label {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .todo.done label {
