@@ -42,6 +42,11 @@ export function countLabel(count) {
   return `${count} ${count === 1 ? 'item' : 'items'} left`
 }
 
+// The browser tab's title: "(3) Sandbox To-dos", or just "Sandbox To-dos" when nothing is open.
+export function pageTitle(count) {
+  return count > 0 ? `(${count}) Sandbox To-dos` : 'Sandbox To-dos'
+}
+
 // The page may show an item that another tab has since changed. These act on an item only if
 // the list still has it, with the same id and text, so an old row can't change another item.
 function isShown(todo, shown) {

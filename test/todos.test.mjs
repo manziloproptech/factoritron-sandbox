@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addTodo, countLabel, emptyLabel, filterTodos, nextId, openCount, randomId, removeShown, removeTodo, setDone, toggleTodo } from '../web/todos.mjs'
+import { addTodo, countLabel, emptyLabel, filterTodos, nextId, openCount, pageTitle, randomId, removeShown, removeTodo, setDone, toggleTodo } from '../web/todos.mjs'
 
 test('addTodo adds an open item with the next id and trimmed text', () => {
   const todos = addTodo(addTodo([], 'Buy milk'), '  Walk the dog  ')
@@ -111,4 +111,10 @@ test('emptyLabel says why nothing is shown', () => {
   assert.equal(emptyLabel([], 'done'), 'Nothing to do.')
   assert.equal(emptyLabel([{ id: 1, text: 'a', done: true }], 'open'), 'Nothing left to do.')
   assert.equal(emptyLabel([{ id: 1, text: 'a', done: false }], 'done'), 'Nothing done yet.')
+})
+
+test('pageTitle puts the open count before the name, and leaves it out at none', () => {
+  assert.equal(pageTitle(3), '(3) Sandbox To-dos')
+  assert.equal(pageTitle(1), '(1) Sandbox To-dos')
+  assert.equal(pageTitle(0), 'Sandbox To-dos')
 })
