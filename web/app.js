@@ -30,14 +30,19 @@ const filterButtons = FILTERS.map(({ name, label }) => {
 })
 filters.replaceChildren(...filterButtons.map(({ button }) => button))
 
-// Each shown item's checkbox and Delete button, by id, so the focus can be put back after a render.
+// The picture chosen for each item, by id, as an address of the file in this page's memory.
+// Pictures are never saved, so a reload starts with none and leaves the list as it was.
+const pictures = new Map()
+
+// Each shown item's checkbox, Delete button and picture button, by id, so the focus can be put back after a render.
 let controls = new Map()
 
-// Which list control has the focus, as the item's id and 'checkbox' or 'delete', or null.
+// Which list control has the focus, as the item's id and 'checkbox', 'delete' or 'picture', or null.
 function focusedControl() {
   for (const [id, row] of controls) {
     if (document.activeElement === row.checkbox) return { id, control: 'checkbox' }
     if (document.activeElement === row.remove) return { id, control: 'delete' }
+    if (document.activeElement === row.chooser) return { id, control: 'picture' }
   }
   return null
 }
@@ -48,15 +53,22 @@ function focusedControl() {
 // before it, else the New to-do box. A change from another tab never moves it to another control.
 function render(acted) {
   const focused = focusedControl()
+  // A deleted item's picture is let go, so the page doesn't keep holding the file.
+  for (const [id, url] of pictures) {
+    if (!todos.some((todo) => String(todo.id) === id)) {
+      URL.revokeObjectURL(url)
+      pictures.delete(id)
+    }
+  }
   const before = [...controls.keys()]
   const shown = filterTodos(todos, filter)
   const rows = shown.map(renderItem)
-  controls = new Map(rows.map(({ id, checkbox, remove }) => [id, { checkbox, remove }]))
+  controls = new Map(rows.map(({ id, checkbox, remove, chooser }) => [id, { checkbox, remove, chooser }]))
   list.replaceChildren(...rows.map(({ item }) => item))
   if (focused) {
     const row = controls.get(focused.id)
     if (row) {
-      ;(focused.control === 'checkbox' ? row.checkbox : row.remove).focus()
+      ;({ checkbox: row.checkbox, delete: row.remove, picture: row.chooser })[focused.control].focus()
     } else if (focused.id === acted) {
       const at = before.indexOf(acted)
       const next =
@@ -97,8 +109,28 @@ function renderItem(todo) {
   remove.setAttribute('aria-label', `Delete "${todo.text}"`)
   remove.addEventListener('click', () => update((current) => removeShown(current, todo), undefined, todo.id))
 
-  item.append(checkbox, label, remove)
-  return { id: String(todo.id), item, checkbox, remove }
+  const id = String(todo.id)
+  const chooser = document.createElement('input')
+  chooser.type = 'file'
+  chooser.accept = 'image/*'
+  chooser.className = 'picture'
+  chooser.setAttribute('aria-label', `Choose a picture for "${todo.text}"`)
+  chooser.addEventListener('change', () => {
+    const [file] = chooser.files ?? []
+    if (!file) return
+    if (pictures.has(id)) URL.revokeObjectURL(pictures.get(id))
+    pictures.set(id, URL.createObjectURL(file))
+    render()
+  })
+
+  item.append(checkbox, label, remove, chooser)
+  if (pictures.has(id)) {
+    const picture = document.createElement('img')
+    picture.src = pictures.get(id)
+    picture.alt = `Picture for "${todo.text}"`
+    item.append(picture)
+  }
+  return { id, item, checkbox, remove, chooser }
 }
 
 // Changes start from what is stored now, so a change made in another tab isn't saved over.

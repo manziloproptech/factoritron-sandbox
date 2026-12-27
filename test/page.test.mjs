@@ -175,9 +175,23 @@ function browser() {
           const name = item.children[1].textContent
           if (active === item.children[0]) return `checkbox ${name}`
           if (active === item.children[2]) return `Delete ${name}`
+          if (active === item.children[3]) return `picture ${name}`
         }
         return null
       },
+      // Chooses a picture for an item with its picture button, as the file picker would.
+      pick(text, file) {
+        inTab(() => {
+          const chooser = row(text).children.find((child) => child.type === 'file')
+          assert.ok(chooser, `"${text}" has a picture button`)
+          chooser.focus()
+          chooser.files = [file]
+          chooser.dispatch('change')
+        })
+      },
+      // The address of the picture shown on an item, or null when it shows none.
+      picture: (text) => row(text).children.find((child) => child.tag === 'img')?.src ?? null,
+      chooser: (text) => row(text).children.find((child) => child.type === 'file'),
       draft: () => page['#new-todo-text'].value,
       // The filter buttons under the list, and which one is chosen.
       filters: () => page['#filters'].children.map((button) => button.textContent),
@@ -215,6 +229,7 @@ function browser() {
   }
 
   return {
+    items,
     openTab,
     deliver,
     duringNextRead: (action) => (onRead = action),
@@ -609,4 +624,65 @@ test('the tab title follows a change made in another tab', async () => {
   await two.tick('milk')
   deliver()
   assert.equal(one.title(), 'Sandbox To-dos')
+})
+
+const photo = () => new Blob(['not really a png'], { type: 'image/png' })
+
+test('each to-do has a picture button, and a chosen picture shows on that to-do only', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  await one.add('bread')
+  assert.equal(one.chooser('milk').accept, 'image/*')
+  assert.equal(one.picture('milk'), null)
+  one.pick('milk', photo())
+  assert.match(one.picture('milk'), /^blob:/)
+  assert.equal(one.picture('bread'), null)
+  assert.equal(one.focused(), 'picture milk')
+})
+
+test('choosing another picture shows it in place of the first, which is let go', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  one.pick('milk', photo())
+  const first = one.picture('milk')
+  one.pick('milk', photo())
+  assert.notEqual(one.picture('milk'), first)
+  assert.equal(await fetch(first).then(() => 'kept', () => 'let go'), 'let go')
+})
+
+test('a picture stays on its to-do when it is ticked or another tab changes the list', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  one.pick('milk', photo())
+  const shown = one.picture('milk')
+  await one.tick('milk')
+  await two.add('bread')
+  deliver()
+  assert.equal(one.picture('milk'), shown)
+})
+
+test('pictures are kept in the page only: a reload shows the to-dos without them', async () => {
+  const { items, openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  one.pick('milk', photo())
+  await one.tick('milk')
+  for (const value of items.values()) assert.doesNotMatch(value, /blob:|picture/)
+  const reloaded = await openTab()
+  assert.deepEqual(reloaded.shown(), [{ text: 'milk', done: true }])
+  assert.equal(reloaded.picture('milk'), null)
+})
+
+test('deleting a to-do lets its picture go', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  one.pick('milk', photo())
+  const shown = one.picture('milk')
+  await one.remove('milk')
+  assert.equal(await fetch(shown).then(() => 'kept', () => 'let go'), 'let go')
 })

@@ -82,3 +82,12 @@ test('a long word or link in a to-do wraps instead of widening the page', () => 
   assert.equal(label['min-width'], '0')
   assert.equal(label['overflow-wrap'], 'anywhere')
 })
+
+test('a picture and its button take a line of their own, under the to-do', () => {
+  // The row wraps so the picture fits under the text. The text starts from no width, so a long
+  // to-do still shrinks beside its Delete button rather than wrapping onto a line of its own.
+  assert.equal(rule('.todo')['flex-wrap'], 'wrap')
+  assert.equal(rule('.todo label').flex, '1 1 0')
+  assert.equal(rule('.todo img')['flex-basis'], '100%')
+  assert.equal(rule('.todo img')['max-width'], '100%')
+})
