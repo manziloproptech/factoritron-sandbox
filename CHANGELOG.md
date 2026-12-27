@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.0](https://github.com/manziloproptech/factoritron-sandbox/compare/v0.8.0...v0.9.0) (2026-12-27)
+
+
+### Features
+
+* follow the device's dark mode setting ([e05baca](https://github.com/manziloproptech/factoritron-sandbox/commit/e05bacaa05448da2d75f161f9ab08d15229cf170))
+* show how many to-dos are open in the browser tab ([1cc7982](https://github.com/manziloproptech/factoritron-sandbox/commit/1cc798236b43293809c9a21036260a7c5957e067))
+
+
+### Bug Fixes
+
+* keep keyboard focus in the list after ticking or deleting a to-do ([053fc31](https://github.com/manziloproptech/factoritron-sandbox/commit/053fc310136b12f39fc3df88cf45bab658b1e51f))
+* wrap a long word or link in a to-do so its Delete button stays on screen ([edc35fd](https://github.com/manziloproptech/factoritron-sandbox/commit/edc35fdffff860ba8950d065fe8ba78d2781d85c))
+
 ## [0.8.0](https://github.com/manziloproptech/factoritron-sandbox/compare/v0.7.0...v0.8.0) (2026-12-22)
 
 
