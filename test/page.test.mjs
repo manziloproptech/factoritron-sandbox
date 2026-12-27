@@ -33,8 +33,16 @@ function element(tag) {
     append(...children) {
       this.children.push(...children)
     },
+    // As in a browser, taking away the focused control, or a row that holds it, drops the focus
+    // to the page itself.
     replaceChildren(...children) {
+      const focused = globalThis.document?.activeElement
+      const had = this.contains(focused) && focused !== this
       this.children = children
+      if (had && !this.contains(focused)) globalThis.document.activeElement = globalThis.document.body
+    },
+    contains(node) {
+      return node === this || this.children.some((child) => child.contains?.(node))
     },
     setAttribute(name, value) {
       this.attributes[name] = value
@@ -45,7 +53,9 @@ function element(tag) {
     dispatch(type, event = {}) {
       for (const listener of listeners[type] ?? []) listener({ preventDefault() {}, ...event })
     },
-    focus() {},
+    focus() {
+      globalThis.document.activeElement = this
+    },
   }
 }
 
@@ -101,7 +111,8 @@ function browser() {
       '#filters': element('div'),
     }
     const tab = element('window')
-    const document = { querySelector: (selector) => page[selector], createElement: element }
+    const body = element('body')
+    const document = { querySelector: (selector) => page[selector], createElement: element, body, activeElement: body }
     // Every action runs with this tab's globals, as it would in its own window.
     const navigator = { locks: { request: (name, callback) => lock(() => inTab(callback)) } }
     const inTab = (action) => {
@@ -134,17 +145,38 @@ function browser() {
         })
         return idle()
       },
+      // A keyboard user moves to the control first: these focus it, then press it.
       tick(text) {
         inTab(() => {
           const checkbox = row(text).children[0]
+          checkbox.focus()
           checkbox.checked = !checkbox.checked
           checkbox.dispatch('change')
         })
         return idle()
       },
       remove(text) {
-        inTab(() => row(text).children[2].dispatch('click'))
+        inTab(() => {
+          const button = row(text).children[2]
+          button.focus()
+          button.dispatch('click')
+        })
         return idle()
+      },
+      // Moves the focus to a row's checkbox or Delete button, without pressing it.
+      focus(text, control) {
+        inTab(() => row(text).children[control === 'checkbox' ? 0 : 2].focus())
+      },
+      // What has the focus: "checkbox milk", "Delete milk", "New to-do", or null for none.
+      focused() {
+        const active = document.activeElement
+        if (active === page['#new-todo-text']) return 'New to-do'
+        for (const item of page['#todo-list'].children) {
+          const name = item.children[1].textContent
+          if (active === item.children[0]) return `checkbox ${name}`
+          if (active === item.children[2]) return `Delete ${name}`
+        }
+        return null
       },
       draft: () => page['#new-todo-text'].value,
       // The filter buttons under the list, and which one is chosen.
@@ -432,4 +464,103 @@ test('when a filter hides every item, the page says so', async () => {
   assert.equal(one.empty(), null)
   await one.tick('milk')
   assert.equal(one.empty(), 'Nothing left to do.')
+})
+
+test('after ticking or unticking, the focus stays on that item\'s checkbox', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  await one.add('bread')
+  await one.add('eggs')
+  await one.tick('milk')
+  assert.equal(one.focused(), 'checkbox milk')
+  await one.tick('milk')
+  assert.equal(one.focused(), 'checkbox milk')
+  assert.deepEqual(one.shown()[0], { text: 'milk', done: false })
+})
+
+test('after deleting, the focus moves to the next item\'s Delete button', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  await one.add('bread')
+  await one.add('eggs')
+  await one.remove('milk')
+  assert.equal(one.focused(), 'Delete bread')
+})
+
+test('after deleting the last item, the focus moves to the one before it', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  await one.add('bread')
+  await one.add('eggs')
+  await one.remove('eggs')
+  assert.equal(one.focused(), 'Delete bread')
+})
+
+test('after deleting the only item, the focus moves to the New to-do box', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  await one.remove('milk')
+  assert.equal(one.focused(), 'New to-do')
+})
+
+test('when the filter hides a ticked or unticked item, the focus moves as after deleting', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  await one.add('bread')
+  await one.add('eggs')
+  one.choose('Open')
+  await one.tick('bread')
+  assert.equal(one.focused(), 'Delete eggs')
+  await one.tick('eggs')
+  assert.equal(one.focused(), 'Delete milk')
+  one.choose('Done')
+  await one.tick('bread')
+  assert.equal(one.focused(), 'Delete eggs')
+  await one.tick('eggs')
+  assert.equal(one.focused(), 'New to-do')
+})
+
+test('a change in another tab keeps the focus on the same control here', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  await one.add('bread')
+  await one.add('eggs')
+  deliver()
+  one.focus('bread', 'checkbox')
+  await two.tick('bread')
+  await two.remove('eggs')
+  deliver()
+  assert.equal(one.focused(), 'checkbox bread')
+  assert.deepEqual(one.shown()[1], { text: 'bread', done: true })
+})
+
+test('deleting in another tab the item focused here moves the focus to no other control', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  await one.add('bread')
+  deliver()
+  one.focus('milk', 'delete')
+  await two.remove('milk')
+  deliver()
+  assert.equal(one.focused(), null)
+})
+
+test('a change in another tab leaves the focus in the New to-do box', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await one.add('milk')
+  deliver()
+  await two.add('bread')
+  deliver()
+  assert.equal(one.focused(), 'New to-do')
 })
