@@ -132,3 +132,72 @@ footer {
   background: #fff8c5;
   border-bottom: 1px solid #d4a72c;
 }
+
+/* Dark mode follows the device's setting, and changes with it while the page is open. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+  }
+
+  :focus-visible {
+    outline-color: #5eead4;
+  }
+
+  body {
+    color: #e6edf3;
+    background: #0d1117;
+  }
+
+  input[type='text'] {
+    color: #e6edf3;
+    background: #161b22;
+    border-color: #3d444d;
+  }
+
+  input[type='text']::placeholder {
+    color: #9198a1;
+  }
+
+  button {
+    color: #e6edf3;
+    background: #21262d;
+    border-color: #3d444d;
+  }
+
+  button[type='submit'] {
+    color: #fff;
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .todo {
+    border-bottom-color: #3d444d;
+  }
+
+  .todo.done label {
+    color: #9198a1;
+  }
+
+  .delete {
+    color: #ff7b72;
+  }
+
+  .filters button[aria-pressed='true'] {
+    border-color: #e6edf3;
+  }
+
+  #empty {
+    color: #9198a1;
+  }
+
+  footer {
+    color: #9198a1;
+    background: #0d1117;
+  }
+
+  #banner {
+    color: #e6edf3;
+    background: #3b2f00;
+    border-bottom-color: #9e6a03;
+  }
+}
