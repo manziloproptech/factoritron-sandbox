@@ -74,3 +74,11 @@ test('the focus outline stands apart from the Add button, which is the same colo
   assert.ok(contrast(value(focus['outline-color']), value(rule('body').background)) >= 3)
   assert.ok(width >= 2)
 })
+
+test('a long word or link in a to-do wraps instead of widening the page', () => {
+  // A flex item won't shrink below its longest word unless its min-width is 0, so one long link
+  // would push the Delete button off a phone's screen. Breaking anywhere lets it wrap.
+  const label = rule('.todo label')
+  assert.equal(label['min-width'], '0')
+  assert.equal(label['overflow-wrap'], 'anywhere')
+})
