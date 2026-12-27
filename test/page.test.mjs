@@ -112,7 +112,7 @@ function browser() {
     }
     const tab = element('window')
     const body = element('body')
-    const document = { querySelector: (selector) => page[selector], createElement: element, body, activeElement: body }
+    const document = { querySelector: (selector) => page[selector], createElement: element, body, activeElement: body, title: 'Sandbox To-dos' }
     // Every action runs with this tab's globals, as it would in its own window.
     const navigator = { locks: { request: (name, callback) => lock(() => inTab(callback)) } }
     const inTab = (action) => {
@@ -190,6 +190,8 @@ function browser() {
         })
       },
       count: () => page['#count'].textContent,
+      // The browser tab's title.
+      title: () => document.title,
       // The text that says nothing is shown, or null when it is hidden.
       empty: () => (page['#empty'].hidden ? null : page['#empty'].textContent),
       // Types into the box, or presses Enter, without waiting for the save.
@@ -563,4 +565,48 @@ test('a change in another tab leaves the focus in the New to-do box', async () =
   await two.add('bread')
   deliver()
   assert.equal(one.focused(), 'New to-do')
+})
+
+test('the tab title shows how many items are open, on load and after every change', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  assert.equal(one.title(), 'Sandbox To-dos')
+  await one.add('milk')
+  await one.add('bread')
+  await one.add('eggs')
+  assert.equal(one.title(), '(3) Sandbox To-dos')
+  await one.tick('milk')
+  assert.equal(one.title(), '(2) Sandbox To-dos')
+  await one.tick('milk')
+  assert.equal(one.title(), '(3) Sandbox To-dos')
+  await one.remove('bread')
+  assert.equal(one.title(), '(2) Sandbox To-dos')
+  assert.equal((await openTab()).title(), '(2) Sandbox To-dos', 'after a reload')
+  await one.tick('milk')
+  await one.tick('eggs')
+  assert.equal(one.title(), 'Sandbox To-dos')
+})
+
+test('the tab title counts every open item, whatever the filter shows', async () => {
+  const { openTab } = browser()
+  const one = await openTab()
+  await one.add('milk')
+  await one.add('bread')
+  await one.tick('bread')
+  one.choose('Done')
+  assert.equal(one.title(), '(1) Sandbox To-dos')
+  one.choose('Open')
+  assert.equal(one.title(), '(1) Sandbox To-dos')
+})
+
+test('the tab title follows a change made in another tab', async () => {
+  const { openTab, deliver } = browser()
+  const one = await openTab()
+  const two = await openTab()
+  await two.add('milk')
+  deliver()
+  assert.equal(one.title(), '(1) Sandbox To-dos')
+  await two.tick('milk')
+  deliver()
+  assert.equal(one.title(), 'Sandbox To-dos')
 })

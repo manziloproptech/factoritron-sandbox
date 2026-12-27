@@ -1,6 +1,6 @@
 // Wires the list rules in todos.mjs to the page, and saves the list to localStorage through storage.mjs.
 import { STORAGE_KEY, loadFilter, loadTodos, saveFilter, updateTodos } from './storage.mjs'
-import { FILTERS, addTodo, countLabel, emptyLabel, filterTodos, openCount, randomId, removeShown, setDone } from './todos.mjs'
+import { FILTERS, addTodo, countLabel, emptyLabel, filterTodos, openCount, pageTitle, randomId, removeShown, setDone } from './todos.mjs'
 
 const form = document.querySelector('#new-todo')
 const input = document.querySelector('#new-todo-text')
@@ -69,8 +69,9 @@ function render(acted) {
   }
   empty.hidden = shown.length > 0
   empty.textContent = emptyLabel(todos, filter)
-  // The count is every open item, whatever the filter shows.
+  // The count and the tab's title are every open item, whatever the filter shows.
   count.textContent = countLabel(openCount(todos))
+  document.title = pageTitle(openCount(todos))
   for (const { name, button } of filterButtons) button.setAttribute('aria-pressed', String(name === filter))
 }
 
