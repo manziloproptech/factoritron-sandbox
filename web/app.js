@@ -30,9 +30,43 @@ const filterButtons = FILTERS.map(({ name, label }) => {
 })
 filters.replaceChildren(...filterButtons.map(({ button }) => button))
 
-function render() {
+// Each shown item's checkbox and Delete button, by id, so the focus can be put back after a render.
+let controls = new Map()
+
+// Which list control has the focus, as the item's id and 'checkbox' or 'delete', or null.
+function focusedControl() {
+  for (const [id, row] of controls) {
+    if (document.activeElement === row.checkbox) return { id, control: 'checkbox' }
+    if (document.activeElement === row.remove) return { id, control: 'delete' }
+  }
+  return null
+}
+
+// Redrawing the list takes away the control that had the focus. This puts the focus back on the
+// same control of the same item. If this tab ticked or deleted the item (`acted`, its id) and the
+// item is no longer shown, the focus goes to the next shown item's Delete button, else the one
+// before it, else the New to-do box. A change from another tab never moves it to another control.
+function render(acted) {
+  const focused = focusedControl()
+  const before = [...controls.keys()]
   const shown = filterTodos(todos, filter)
-  list.replaceChildren(...shown.map(renderItem))
+  const rows = shown.map(renderItem)
+  controls = new Map(rows.map(({ id, checkbox, remove }) => [id, { checkbox, remove }]))
+  list.replaceChildren(...rows.map(({ item }) => item))
+  if (focused) {
+    const row = controls.get(focused.id)
+    if (row) {
+      ;(focused.control === 'checkbox' ? row.checkbox : row.remove).focus()
+    } else if (focused.id === acted) {
+      const at = before.indexOf(acted)
+      const next =
+        before.slice(at + 1).find((id) => controls.has(id)) ??
+        before.slice(0, at).reverse().find((id) => controls.has(id)) ??
+        controls.keys().next().value
+      if (next === undefined) input.focus()
+      else controls.get(next).remove.focus()
+    }
+  }
   empty.hidden = shown.length > 0
   empty.textContent = emptyLabel(todos, filter)
   // The count is every open item, whatever the filter shows.
@@ -49,7 +83,7 @@ function renderItem(todo) {
   checkbox.type = 'checkbox'
   checkbox.checked = todo.done
   checkbox.id = `todo-${todo.id}`
-  checkbox.addEventListener('change', () => update((current) => setDone(current, todo, checkbox.checked)))
+  checkbox.addEventListener('change', () => update((current) => setDone(current, todo, checkbox.checked), undefined, todo.id))
 
   const label = document.createElement('label')
   label.htmlFor = checkbox.id
@@ -60,19 +94,20 @@ function renderItem(todo) {
   remove.className = 'delete'
   remove.textContent = 'Delete'
   remove.setAttribute('aria-label', `Delete "${todo.text}"`)
-  remove.addEventListener('click', () => update((current) => removeShown(current, todo)))
+  remove.addEventListener('click', () => update((current) => removeShown(current, todo), undefined, todo.id))
 
   item.append(checkbox, label, remove)
-  return item
+  return { id: String(todo.id), item, checkbox, remove }
 }
 
 // Changes start from what is stored now, so a change made in another tab isn't saved over.
 // The lock makes a change in another tab wait until this one is saved, where the browser has it.
 // If the save fails, the error is logged, the page shows the list as it was, and `failed` runs.
-function update(change, failed = () => {}) {
+// `acted` is the id of the item the change ticks or deletes, if any, for where the focus goes.
+function update(change, failed = () => {}, acted) {
   const run = () => {
     todos = updateTodos(localStorage, change)
-    render()
+    render(acted === undefined ? undefined : String(acted))
   }
   const saving = navigator.locks
     ? navigator.locks.request(STORAGE_KEY, run)
