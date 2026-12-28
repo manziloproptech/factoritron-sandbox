@@ -1,6 +1,6 @@
 {
   "name": "factoritron-sandbox",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Throwaway to-do app for testing an agent factory",
   "scripts": {

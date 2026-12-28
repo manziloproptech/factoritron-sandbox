@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/manziloproptech/factoritron-sandbox/compare/v0.9.0...v0.10.0) (2026-12-27)
+
+
+### Features
+
+* let each to-do show a picture chosen from the device ([3474323](https://github.com/manziloproptech/factoritron-sandbox/commit/34743231f9be5064164ba54ae78bfbbf61301c11))
+
 ## [0.9.0](https://github.com/manziloproptech/factoritron-sandbox/compare/v0.8.0...v0.9.0) (2026-12-27)
 
 
